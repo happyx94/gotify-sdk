@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `getMessages` checks `limit` (an integer from 1 to 200) and `since` (a non-negative integer) before sending the request, and throws a `RangeError` for other values.
+
 ## 0.1.1
 
 - `streamHeaders` option: `stream()` sends the credential in a header (`X-Gotify-Key`, or

@@ -255,6 +255,19 @@ test('messages: delete variants and one page', async () => {
   assert.deepEqual(calls.slice(1).map((x) => `${x.init.method} ${x.path}`), ['DELETE /message', 'DELETE /message/4', 'DELETE /application/2/message']);
 });
 
+test('getMessages checks limit and since before sending', async () => {
+  const { fetch, calls } = fake({ 'GET /message': () => ({ paging: { size: 0, since: 0, limit: 10 }, messages: [] }) });
+  const c = new GotifyClient('https://example.com', { fetch, clientToken: 'C' });
+  for (const opts of [{ limit: 0 }, { limit: 201 }, { limit: 1.5 }, { since: -1 }, { since: 1.5 }]) {
+    await assert.rejects(c.getMessages(opts), (e) => e instanceof RangeError && /must be/.test(e.message));
+  }
+  assert.equal(calls.length, 0);
+  await c.getMessages({ limit: 1 });
+  await c.getMessages({ limit: 200 });
+  await c.getMessages({ since: 0 });
+  assert.deepEqual(calls.map((x) => x.query), [{ limit: '1' }, { limit: '200' }, {}]);
+});
+
 test('extra headers go along; the abort signal is passed to fetch', async () => {
   const { fetch, calls } = fake({ 'GET /current/user': () => ({ id: 1, name: 'a', admin: false }) });
   const c = new GotifyClient('https://example.com', { fetch, clientToken: 'C', headers: { 'CF-Access-Client-Id': 'id' } });

@@ -67,9 +67,9 @@ export interface CallOptions {
 export interface ListMessagesOptions extends CallOptions {
   /** Only the messages of the application with this ID. */
   appId?: number;
-  /** 1 to 200, server default 100. */
+  /** 1 to 200, server default 100. Other values throw a RangeError before any request. */
   limit?: number;
-  /** Only messages with an ID below this. */
+  /** Only messages with an ID below this. A non-negative integer; 0 means no bound. */
   since?: number;
 }
 
@@ -239,6 +239,12 @@ export class GotifyClient {
 
   /** One page of messages, newest first. */
   async getMessages(opts: ListMessagesOptions = {}): Promise<PagedMessages> {
+    if (opts.limit !== undefined && (!Number.isInteger(opts.limit) || opts.limit < 1 || opts.limit > 200)) {
+      throw new RangeError('gotify: limit must be 1 to 200');
+    }
+    if (opts.since !== undefined && (!Number.isInteger(opts.since) || opts.since < 0)) {
+      throw new RangeError('gotify: since must be a non-negative integer');
+    }
     const path = opts.appId === undefined ? '/message' : `/application/${id(opts.appId)}/message`;
     const page = await this.#json<PagedMessages>('GET', path, {
       auth: 'client',
