@@ -11,7 +11,7 @@
 
 ## 0.2.0
 
-- `getMessages` checks `limit` (an integer from 1 to 200) and `since` (a non-negative integer) before sending the request, and throws a `RangeError` for other values.
+- `getMessages` checks `limit` (an integer from 1 to 200) and `since` (a non-negative integer) before sending the request, and throws a `RangeError` for other values. Thanks @Fr0styBox (#3).
 
 ## 0.1.1
 
