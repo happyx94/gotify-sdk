@@ -36,3 +36,7 @@ your change. If it changes behavior, say so in the PR and I'll carry it over so 
 
 Add a line for your change at the top of `CHANGELOG.md` under an `Unreleased` heading. Releases
 are tagged from `main`.
+
+## Security
+
+Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
