@@ -473,3 +473,24 @@ test('overlapping catch-ups deliver each message once and in order', async () =>
   assert.deepEqual(got, [5, 6, 7, 8]);
   s.close();
 });
+
+test('reconnect delays stay finite and inside the timer range for bad or huge options', async (t) => {
+  const cases = [
+    [{ initialDelayMs: 5, maxDelayMs: NaN }, 3, 5],
+    [{ initialDelayMs: NaN, maxDelayMs: 20 }, 10, 20],
+    [{ initialDelayMs: -5, maxDelayMs: 20 }, 10, 20],
+    [{ initialDelayMs: 5, maxDelayMs: -1 }, 3, 5],
+    [{ initialDelayMs: 3e9, maxDelayMs: Infinity }, 1, 2 ** 31 - 1],
+  ];
+  for (const [reconnect, lo, hi] of cases) {
+    const { c, sockets } = setup();
+    const reconnects = [];
+    const s = c.stream({ reconnect, catchUp: false, onReconnect: (i) => reconnects.push(i) });
+    t.after(() => s.close());
+    sockets[0].fail();
+    await until(() => reconnects.length === 1);
+    const d = reconnects[0].delayMs;
+    assert.ok(Number.isFinite(d) && d >= lo && d <= hi, `${JSON.stringify(reconnect)}: delayMs ${d}`);
+    s.close();
+  }
+});

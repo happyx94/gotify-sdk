@@ -26,9 +26,9 @@ export type StreamInit = { headers: Record<string, string> };
 type WebSocketCtorWithInit = new (url: string, init: StreamInit) => WebSocketLike;
 
 export interface ReconnectOptions {
-  /** Delay before the first retry. Default 1000 ms. Doubles each time, with jitter. */
+  /** Delay before the first retry. Default 1000 ms. Doubles each time, with jitter. Waits are capped at 2^31-1 ms, the longest a timer allows. */
   initialDelayMs?: number;
-  /** Default 30000 ms. */
+  /** Default 30000 ms. `Infinity` means no cap. NaN, zero or negative values get the default. */
   maxDelayMs?: number;
   /**
    * Give up after this many failed attempts in a row. Default: never. A socket that opens but closes
@@ -125,8 +125,8 @@ export class GotifyStream implements AsyncIterable<Message> {
       r === false
         ? false
         : {
-            initialDelayMs: (r === true ? undefined : r.initialDelayMs) ?? 1000,
-            maxDelayMs: (r === true ? undefined : r.maxDelayMs) ?? 30_000,
+            initialDelayMs: positive(r === true ? undefined : r.initialDelayMs, 1000, false),
+            maxDelayMs: positive(r === true ? undefined : r.maxDelayMs, 30_000, true),
             maxAttempts: (r === true ? undefined : r.maxAttempts) ?? Infinity,
           };
     this.closed = new Promise((resolve) => (this.#resolveClosed = resolve));
@@ -364,7 +364,7 @@ export class GotifyStream implements AsyncIterable<Message> {
         return this.#stop(new GotifyError(0, `gotify: stream could not stay connected after ${this.#reconnect.maxAttempts} retries; giving up`));
       }
       const base = Math.min(this.#reconnect.maxDelayMs, this.#reconnect.initialDelayMs * 2 ** Math.min(failures - 1, 30));
-      const delayMs = Math.round(base / 2 + (Math.random() * base) / 2);
+      const delayMs = Math.min(MAX_TIMER_MS, Math.round(base / 2 + (Math.random() * base) / 2));
       try {
         this.#opts.onReconnect?.({ attempt: failures, delayMs });
       } catch {
@@ -378,6 +378,15 @@ export class GotifyStream implements AsyncIterable<Message> {
     }
   }
 }
+
+// setTimeout fires at once for NaN, negative and over 2^31-1 ms, so a bad option would reconnect in a
+// tight loop. Missing, NaN, zero or negative values get the default; Infinity is allowed as no cap.
+function positive(v: number | undefined, fallback: number, allowInfinity: boolean): number {
+  if (typeof v !== 'number' || !(v > 0)) return fallback;
+  return Number.isFinite(v) || allowInfinity ? v : fallback;
+}
+
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 function closeQuietly(ws: WebSocketLike): void {
   ws.onopen = ws.onmessage = ws.onclose = null;

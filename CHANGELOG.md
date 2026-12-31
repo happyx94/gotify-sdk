@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `stream()`: a `maxDelayMs` or `initialDelayMs` that was NaN, zero or negative (easy to get from
+  `Number(process.env.X)` when the variable is unset) made every retry wait 0 ms, so the stream
+  reconnected and sent a catch-up request in a tight loop, and a NaN `maxDelayMs` also kept the
+  retry count from ever resetting. Those values now get the defaults, like
+  gotify-sdk-go. Waits are also capped at 2^31-1 ms, since a longer timer fires at once.
+
 ## 0.2.1
 
 - `stream()`: a socket that opens and then closes within 5 seconds (or `maxDelayMs`, if lower) now
