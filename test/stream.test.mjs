@@ -213,7 +213,76 @@ test('a failed handshake with a good token retries; maxAttempts gives up', async
   sockets[1].fail();
   await until(() => sockets.length === 3);
   sockets[2].fail();
-  await assert.rejects(loop, (e) => e instanceof GotifyError && /2 times/.test(e.message));
+  await assert.rejects(loop, (e) => e instanceof GotifyError && /after 2 retries/.test(e.message));
+});
+
+test('a socket that opens and drops at once still counts as a failed attempt', async (t) => {
+  const { c, sockets } = setup();
+  const reconnects = [];
+  const s = c.stream({ reconnect: { initialDelayMs: 5, maxDelayMs: 1000, maxAttempts: 3 }, catchUp: false, onReconnect: (i) => reconnects.push(i) });
+  t.after(() => s.close());
+  const ended = (async () => {
+    for await (const _ of s);
+  })().then(
+    () => undefined,
+    (e) => e,
+  );
+  for (let i = 0; i < 3; i++) {
+    await until(() => sockets.length === i + 1);
+    sockets[i].open();
+    sockets[i].drop();
+  }
+  await until(() => sockets.length === 4);
+  sockets[3].open();
+  sockets[3].drop();
+  // gives up instead of opening a fifth socket
+  await s.closed;
+  assert.equal(sockets.length, 4);
+  const err = await ended;
+  assert.ok(err instanceof GotifyError && /after 3 retries/.test(err.message), String(err));
+  assert.deepEqual(reconnects.map((r) => r.attempt), [1, 2, 3]);
+  // the backoff grows instead of staying at the first delay
+  assert.ok(reconnects[2].delayMs >= 10, `delay ${reconnects[2].delayMs}`);
+});
+
+test('a socket that stays open resets the retry count', async (t) => {
+  const { c, sockets } = setup();
+  const reconnects = [];
+  const s = c.stream({ reconnect: fast, catchUp: false, onReconnect: (i) => reconnects.push(i) });
+  t.after(() => s.close());
+  sockets[0].fail();
+  await until(() => sockets.length === 2);
+  sockets[1].open();
+  sockets[1].drop();
+  await until(() => sockets.length === 3);
+  sockets[2].open();
+  // longer than maxDelayMs (20), so it counts as a healthy connection
+  await tick(60);
+  sockets[2].drop();
+  await until(() => sockets.length === 4);
+  assert.deepEqual(reconnects.map((r) => r.attempt), [1, 2, 1]);
+});
+
+test('with the default bar, a socket must stay open 5 seconds to reset the retry count', async (t) => {
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  t.after(() => (Date.now = realNow));
+  const { c, sockets } = setup();
+  const reconnects = [];
+  const s = c.stream({ reconnect: { initialDelayMs: 5, maxDelayMs: 60_000 }, catchUp: false, onReconnect: (i) => reconnects.push(i) });
+  t.after(() => s.close());
+  sockets[0].fail();
+  await until(() => sockets.length === 2);
+  sockets[1].open();
+  now += 4999;
+  sockets[1].drop();
+  await until(() => sockets.length === 3);
+  sockets[2].open();
+  now += 5000;
+  sockets[2].drop();
+  await until(() => sockets.length === 4);
+  assert.deepEqual(reconnects.map((r) => r.attempt), [1, 2, 1]);
 });
 
 test('a network error on the token check is retried, not fatal', async () => {

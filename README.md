@@ -59,7 +59,9 @@ The stream reconnects with backoff (about 1s doubling to 30s, with jitter) and, 
 fetches the messages that came in while it was down (up to 1000), since Gotify doesn't replay them.
 To know where to start, it asks for the newest message ID when it first connects. If the
 server rejects the token it stops and throws an `UnauthorizedError` from the loop (or calls `onError`)
-instead of retrying forever. Options: `reconnect: false | { initialDelayMs, maxDelayMs, maxAttempts }`,
+instead of retrying forever. A socket that closes within 5 seconds of opening (or `maxDelayMs`, if
+lower) counts as a failed attempt, so a server that accepts the socket and drops it at once still
+backs off. Options: `reconnect: false | { initialDelayMs, maxDelayMs, maxAttempts }`,
 `catchUp: false`, `onOpen`, `onReconnect`.
 
 Node 18 and 20 have no global `WebSocket`; pass one in:

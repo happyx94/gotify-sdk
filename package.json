@@ -1,6 +1,6 @@
 {
   "name": "gotify-sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Typed client for the Gotify push notification server API, written for Gotify 3. Send, list and stream messages, manage apps, clients and users. Zero dependencies.",
   "keywords": [
     "gotify",

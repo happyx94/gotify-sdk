@@ -30,7 +30,10 @@ export interface ReconnectOptions {
   initialDelayMs?: number;
   /** Default 30000 ms. */
   maxDelayMs?: number;
-  /** Give up after this many failed attempts in a row. Default: never. */
+  /**
+   * Give up after this many failed attempts in a row. Default: never. A socket that opens but closes
+   * within 5 seconds (or `maxDelayMs`, if lower) counts as a failed attempt.
+   */
   maxAttempts?: number;
 }
 
@@ -68,6 +71,8 @@ export interface StreamHooks {
   latestId(signal: AbortSignalLike | undefined): Promise<number>;
 }
 
+/** How long a socket must stay open before the retry count resets (capped at maxDelayMs). */
+const MIN_HEALTHY_MS = 5000;
 const MAX_QUEUE = 10_000;
 
 /**
@@ -324,8 +329,9 @@ export class GotifyStream implements AsyncIterable<Message> {
     while (!this.#stopped) {
       const reconnecting = !first;
       first = false;
+      let openedAt = 0;
       const opened = await this.#connect(() => {
-        failures = 0;
+        openedAt = Date.now();
         this.#onOpened(reconnecting);
         try {
           this.#opts.onOpen?.();
@@ -349,9 +355,13 @@ export class GotifyStream implements AsyncIterable<Message> {
       if (this.#reconnect === false) {
         return this.#stop(opened ? undefined : new GotifyError(0, 'gotify: could not connect to the stream'));
       }
+      // A server or proxy that accepts the socket and drops it at once still counts as failing, so the
+      // backoff grows and maxAttempts applies. The bar is capped at maxDelayMs: once the delay is at its
+      // cap, a socket that lasts that long can't reconnect much faster than full backoff would.
+      if (opened && Date.now() - openedAt >= Math.min(MIN_HEALTHY_MS, this.#reconnect.maxDelayMs)) failures = 0;
       failures++;
       if (failures > this.#reconnect.maxAttempts) {
-        return this.#stop(new GotifyError(0, `gotify: stream failed to connect ${this.#reconnect.maxAttempts} times; giving up`));
+        return this.#stop(new GotifyError(0, `gotify: stream could not stay connected after ${this.#reconnect.maxAttempts} retries; giving up`));
       }
       const base = Math.min(this.#reconnect.maxDelayMs, this.#reconnect.initialDelayMs * 2 ** Math.min(failures - 1, 30));
       const delayMs = Math.round(base / 2 + (Math.random() * base) / 2);

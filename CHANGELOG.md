@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- `stream()`: a socket that opens and then closes within 5 seconds (or `maxDelayMs`, if lower) now
+  counts as a failed attempt. Before, every handshake reset the retry count, so a server or proxy
+  that accepted the socket and dropped it at once got a reconnect and a catch-up request about
+  every second, forever, and `maxAttempts` never applied. gotify-sdk-go already works this way.
+- The give-up error now reads `stream could not stay connected after N retries`, since the sockets
+  may have opened.
+
 ## 0.2.0
 
 - `getMessages` checks `limit` (an integer from 1 to 200) and `since` (a non-negative integer) before sending the request, and throws a `RangeError` for other values.
