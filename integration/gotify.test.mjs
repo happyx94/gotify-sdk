@@ -280,6 +280,14 @@ test('updateClient keeps the expiry when left out; requestJSON takes empty bodie
   assert.ok(!(await admin.clients()).some((x) => x.id === c.id));
 });
 
+test('logout deletes its own client without elevation', { skip }, async () => {
+  const tmp = await admin.createClient({ name: 'sdk-it-logout' });
+  const c = new GotifyClient(url, { clientToken: tmp.token });
+  await c.logout();
+  assert.ok(!(await admin.clients()).some((x) => x.id === tmp.id));
+  await assert.rejects(c.currentUser(), UnauthorizedError);
+});
+
 test('plugins list works without plugins', { skip }, async () => {
   assert.deepEqual(await client.plugins(), []);
 });

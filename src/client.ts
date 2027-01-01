@@ -444,6 +444,16 @@ export class GotifyClient {
     return this.#json('GET', '/current/user', { auth: 'client', signal: opts.signal });
   }
 
+  /**
+   * Deletes the Gotify client behind the client token, so the token stops working. Needs a
+   * clientToken; Basic auth alone has no client to delete, so it throws a TypeError without sending
+   * anything. Unlike `deleteClient`, this needs no elevation.
+   */
+  async logout(opts: CallOptions = {}): Promise<void> {
+    if (!this.#clientToken) throw new TypeError('gotify: logout() needs a clientToken');
+    return this.#empty('POST', '/auth/logout', { auth: 'client', signal: opts.signal });
+  }
+
   /** Changes your own password. Needs elevation on Gotify 3. */
   async changePassword(newPassword: string, opts: CallOptions = {}): Promise<void> {
     if (typeof newPassword !== 'string' || newPassword === '') throw new TypeError('gotify: password must not be empty');

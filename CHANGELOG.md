@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
+- `logout()`: calls `POST /auth/logout`, which deletes the client behind the client token, so a
+  script can remove its own short-lived client without an elevated session. Needs a `clientToken`
+  and throws a `TypeError` before sending anything without one (#1).
 - `stream()`: a `maxDelayMs` or `initialDelayMs` that was NaN, zero or negative (easy to get from
   `Number(process.env.X)` when the variable is unset) made every retry wait 0 ms, so the stream
   reconnected and sent a catch-up request in a tight loop, and a NaN `maxDelayMs` also kept the

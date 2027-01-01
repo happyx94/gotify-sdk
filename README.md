@@ -164,7 +164,7 @@ try {
 | Stream       | `stream()`                                                                                                      |
 | Applications | `applications`, `createApplication`, `updateApplication`, `deleteApplication`, `rotateApplicationToken`, `uploadApplicationImage`, `deleteApplicationImage`, `imageURL` |
 | Clients      | `clients`, `createClient`, `updateClient`, `deleteClient`, `elevateClient`                                      |
-| Users        | `currentUser`, `changePassword`, `users`, `user`, `createUser`, `updateUser`, `deleteUser`                      |
+| Users        | `currentUser`, `logout`, `changePassword`, `users`, `user`, `createUser`, `updateUser`, `deleteUser`            |
 | Plugins      | `plugins`, `enablePlugin`, `disablePlugin`, `pluginConfig`, `updatePluginConfig` (YAML text), `pluginDisplay`  |
 | Server       | `health`, `version`, `info` (`/gotifyinfo`, 3.0+)                                                               |
 | Anything else | `requestJSON(method, path, { query, json, auth })`, which returns undefined for an empty body                 |
@@ -173,8 +173,8 @@ Every method takes an optional last argument `{ signal }` for cancelling.
 
 ## Not covered
 
-- OIDC login and elevation, and the cookie session endpoints (`/auth/local/login`, `/auth/logout`).
-  Use Basic auth or a client token instead.
+- OIDC login and elevation, and the cookie login endpoint (`/auth/local/login`). Use Basic auth or a
+  client token instead. `logout()` covers `/auth/logout` for client tokens.
 - The MCP endpoint (`/mcp`).
 - Signed (timestamped) token forms. Tokens are sent as issued.
 - Plugin custom routes under `/plugin/{id}/custom/`.

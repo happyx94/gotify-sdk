@@ -194,6 +194,25 @@ test('clients and elevation', async () => {
   await c.deleteClient(1);
 });
 
+test('logout deletes the client behind the token', async () => {
+  const { fetch, calls } = fake({ 'POST /auth/logout': () => new Response('', { status: 200 }) });
+  const c = new GotifyClient('https://example.com', { fetch, clientToken: 'Cc', basicAuth: { username: 'u', password: 'p' } });
+  await c.logout();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].path, '/auth/logout');
+  assert.equal(calls[0].headers['x-gotify-key'], 'Cc');
+  assert.equal(calls[0].headers.authorization, undefined);
+  assert.equal(calls[0].init.body, undefined);
+});
+
+test('logout needs a client token', async () => {
+  const { fetch, calls } = fake({ 'POST /auth/logout': () => new Response('', { status: 200 }) });
+  const c = new GotifyClient('https://example.com', { fetch, basicAuth: { username: 'u', password: 'p' } });
+  await assert.rejects(c.logout(), TypeError);
+  assert.equal(calls.length, 0);
+});
+
 test('users, current user and password', async () => {
   const { fetch, calls } = fake({
     'GET /current/user': () => ({ id: 1, name: 'admin', admin: true, clientId: 3 }),
